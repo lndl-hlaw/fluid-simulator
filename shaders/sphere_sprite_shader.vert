@@ -19,8 +19,8 @@ void main() {
     worldCenter = aCenter;
     gl_Position = projection * view * vec4(aCenter, 1.0);
 
-    // gl_PointSize = radius * projection[1][1] * viewportHeight / gl_Position.w;
-    gl_PointSize = radius * 100.0 / gl_Position.w; // Size in screen space
+    // Pixel diameter of a sphere with world-space `radius` at clip depth w.
+    gl_PointSize = radius * projection[1][1] * viewportHeight / gl_Position.w;
 
     vec3 normalized = (aCenter - aabbMin) / (aabbMax - aabbMin);
 

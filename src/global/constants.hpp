@@ -21,7 +21,10 @@ inline constexpr float FAR_CAMERA = 1000.0f;
 inline constexpr float MOUSE_OBJECT_SHIFT_COEFF = 0.05f;
 
 // Visual constants
-inline constexpr float PARTICLE_RADIUS_VIS = 0.1f; 
+// World-space radius of a rendered particle; drives both sprite size and sprite depth.
+// Purely visual (SPH has no physical particle radius). Keep below half the
+// particle spacing (~0.074 for 10k particles in the 4x2x4 box) to avoid overlap.
+inline constexpr float PARTICLE_RADIUS_VIS = 0.015f;
 
 // Simulation constants
 inline constexpr unsigned int PARTICLES_COUNT = 10000;
@@ -31,6 +34,10 @@ inline static constexpr float VELOCITY_COLLISION_DAMPING = .95f;
 inline static constexpr float NEIGH_RADIUS = 0.3f; //1.1f;
 inline static constexpr float NEIGH_RADIUS_SQUARED = NEIGH_RADIUS*NEIGH_RADIUS;
 inline static constexpr float NEIGH_RADIUS_BIQ = NEIGH_RADIUS_SQUARED*NEIGH_RADIUS_SQUARED;
+
+inline static constexpr float SMOOTHING_KERNEL_COEFF = 15.0f / (2*PI*NEIGH_RADIUS_BIQ*NEIGH_RADIUS);
+inline static constexpr float SMOOTHING_KERNEL_DERIV_COEFF = -15.0f / (PI*NEIGH_RADIUS_BIQ*NEIGH_RADIUS);
+
 inline static constexpr float REST_DENSITY = 1.5f;
 inline static constexpr float STIFFNESS_PRESSURE = 10;
 inline static constexpr float MASS = 1.0f;

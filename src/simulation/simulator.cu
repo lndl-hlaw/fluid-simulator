@@ -63,30 +63,31 @@ void __global__ propagateVelocities(cudaVec3View positions, cudaVec3View velocit
 }
 
 // Kernel K(r) = || (r_0 - r)^2 || 
-__device__ float smoothingKernel(float distance, float radius) {
-    if (distance >= radius) {
+__device__ float smoothingKernel(float distance) {
+    if (distance >= NEIGH_RADIUS) {
         return .0f;
     }
-    float volume = 15.0f/(2*PI*pow(radius, 5.0f));
-    return (radius - distance)*(radius - distance)*volume;
+
+    float radiusDistSquared = (NEIGH_RADIUS - distance)*(NEIGH_RADIUS - distance);
+    return radiusDistSquared * SMOOTHING_KERNEL_COEFF;
 }
 
-__device__ float smoothingKernelDerivative(float distance, float radius) {
-    if (distance >= radius) {
+__device__ float smoothingKernelDerivative(float distance) {
+    if (distance >= NEIGH_RADIUS) {
         return .0f;
     }
-    float scalingFactor = 15.0f/(PI*pow(radius, 5.0f));
-    return (distance - radius)*scalingFactor;
+    float radiusDist = (NEIGH_RADIUS - distance);
+    return radiusDist * SMOOTHING_KERNEL_DERIV_COEFF;
 }
 
-// __device__ float smoothingKernel(float distance, float radius) {
-//     if (distance >= radius) {
+// __device__ float smoothingKernel(float distance, float NEIGH_RADIUS) {
+//     if (distance >= NEIGH_RADIUS) {
 //         return 0.0f;
 //     }
 //     
 //     // Using standard cubic spline kernel for better stability
-//     float q = distance / radius;
-//     float factor = 8.0f / (PI * pow(radius, 3.0f));
+//     float q = distance / NEIGH_RADIUS;
+//     float factor = 8.0f / (PI * pow(NEIGH_RADIUS, 3.0f));
 //     
 //     if (q <= 0.5f) {
 //         return factor * (6.0f * (pow(q, 3.0f) - pow(q, 2.0f)) + 1.0f);
@@ -95,14 +96,14 @@ __device__ float smoothingKernelDerivative(float distance, float radius) {
 //     }
 // }
 //
-// __device__ float smoothingKernelDerivative(float distance, float radius) {
-//     if (distance >= radius || distance < EPSILON) {
+// __device__ float smoothingKernelDerivative(float distance, float NEIGH_RADIUS) {
+//     if (distance >= NEIGH_RADIUS || distance < EPSILON) {
 //         return .0f;
 //     }
 //     
 //     // Gradient of cubic spline kernel
-//     float q = distance / radius;
-//     float factor = 48.0f / (PI * pow(radius, 4.0f));
+//     float q = distance / NEIGH_RADIUS;
+//     float factor = 48.0f / (PI * pow(NEIGH_RADIUS, 4.0f));
 //     float gradient_magnitude;
 //     
 //     if (q <= 0.5f) {
@@ -123,12 +124,12 @@ void __global__ calculateDensities(cudaVec3View positions, float* densities) {
     float density = 0.0f;
     for (int i = 0; i < PARTICLES_COUNT ; ++i) {
         if (i == id) {
-            density += smoothingKernel(.0f, NEIGH_RADIUS);
+            density += smoothingKernel(.0f);
         } else {
             float distanceSq = length_squared(positions.get(i) - myPos);
             if (distanceSq < NEIGH_RADIUS_SQUARED) {
                 float distance = sqrtf(distanceSq);
-                density += smoothingKernel(distance, NEIGH_RADIUS); 
+                density += smoothingKernel(distance); 
             }
         }
     }
@@ -159,7 +160,7 @@ void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View vel
             float pressureB = STIFFNESS_PRESSURE*max(.0f, densityB - REST_DENSITY);
 
             // Here with minus sign, particles would be attracting.
-            pressureForce += ((pressureA + pressureB)*smoothingKernelDerivative(distance, NEIGH_RADIUS)/(2.0f*densityB))*dir;
+            pressureForce += ((pressureA + pressureB)*smoothingKernelDerivative(distance)/(2.0f*densityB))*dir;
         }
     }
     velocities.add(id, TIME_STEP*pressureForce/densityA);
