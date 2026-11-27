@@ -31,7 +31,8 @@ int main()
         graphics::sphereSpriteMesh sprites(std::move(particles));
         graphics::sphereSpriteShader spriteShader;
 
-        simulation::Simulator simulator(sprites); 
+        simulation::simParams simParams;
+        simulation::Simulator simulator(sprites, simParams);
         graphics::camera& camera = windowController.getCamera();
 
         while (!windowController.shouldClose()) {
