@@ -13,7 +13,7 @@ graphics::elements_mesh::elements_mesh(
     std::vector<unsigned int> &&indices
 ) : vertices(vertices), indices(indices) {}
 
-graphics::points_mesh::points_mesh(std::vector<Vec3> &&vertices): vertices(vertices) {}
+graphics::points_mesh::points_mesh(std::vector<Vec3> &&vertices): vertices(std::move(vertices)) {}
 
 void graphics::elements_mesh::draw(const graphics::shader *shader) const {
   glBindVertexArray(VAO);
@@ -61,7 +61,7 @@ void graphics::points_mesh::setupMesh() {
 
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertices.size() * getSizeVBO(), &vertices[0], GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * getSizeVBO(), &vertices[0], GL_DYNAMIC_DRAW);
 
     // vertex positions
     glEnableVertexAttribArray(0);

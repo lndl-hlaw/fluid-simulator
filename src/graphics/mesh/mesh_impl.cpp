@@ -1,4 +1,5 @@
 #include "mesh_impl.hpp"
+#include "../../global/constants.hpp"
 #include <glad/glad.h>
 #include <vector>
 
@@ -45,6 +46,7 @@ void graphics::sphereSpriteMesh::draw(const graphics::sphereSpriteShader& shader
     shader.setFloat("radius", radius);
     shader.setVector("aabbMin", minAABB);
     shader.setVector("aabbMax", maxAABB);
+    shader.setFloat("viewportHeight", static_cast<float>(SCR_HEIGHT));
     this->points_mesh::draw(&shader);
     
 }

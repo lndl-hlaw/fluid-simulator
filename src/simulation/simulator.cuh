@@ -12,6 +12,7 @@ private:
     float* densities;
 public:
     Simulator(graphics::points_mesh& particleMesh);
+    ~Simulator();
 
     void simulationStep();
     void visualizePositions();

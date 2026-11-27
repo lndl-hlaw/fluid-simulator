@@ -70,7 +70,7 @@ namespace window
 
 			glfwSetWindowTitle(window, ss.str().c_str());
 			fpsLastTime = fpsCurrentTime;
-			fpsFrameCount = 0;
+			fpsFrameCount = 1;
 		}
 		else
 		{

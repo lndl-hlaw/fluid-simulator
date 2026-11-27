@@ -1,4 +1,16 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.24)
+# Fall back to the standard NVIDIA install location when nvcc is not on PATH
+if(NOT DEFINED CMAKE_CUDA_COMPILER AND NOT DEFINED ENV{CUDACXX})
+    find_program(NVCC_EXECUTABLE nvcc HINTS /usr/local/cuda/bin)
+    if(NVCC_EXECUTABLE)
+        set(CMAKE_CUDA_COMPILER ${NVCC_EXECUTABLE})
+    endif()
+endif()
+
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES native)
+endif()
+
 project(FluidSimulator LANGUAGES CUDA C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -11,6 +23,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(GLAD dependencies/lib/glad.c)
 target_include_directories(GLAD PUBLIC dependencies/include)
 
+find_package(CUDAToolkit REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_search_module(GLFW REQUIRED glfw3)
 
@@ -27,8 +40,8 @@ target_include_directories(fluid_simulator PRIVATE ${GLFW_INCLUDE_DIRS})
 target_link_libraries(fluid_simulator
     GLAD
     ${GLFW_LIBRARIES}
-    cudart
-    cuda
+    CUDA::cudart
+    CUDA::cuda_driver
 )
 
 # set_target_properties(fluid_simulator PROPERTIES

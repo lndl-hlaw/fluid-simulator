@@ -91,6 +91,7 @@ graphics::shader::shader(
     glGetProgramInfoLog(ID, 512, NULL, infoLog);
     std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n"
               << infoLog << std::endl;
+    exit(1);
   }
 
   // 4. delete the shaders as they're linked into our program now and no longer

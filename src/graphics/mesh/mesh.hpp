@@ -38,7 +38,7 @@ public:
     void draw(const graphics::shader *shader) const override;
     virtual void setupMesh() override;
     size_t getSizeVBO() const override { return sizeof(Vec3); };
-    std::vector<Vec3> getVertices() { return vertices; }
+    const std::vector<Vec3>& getVertices() const { return vertices; }
 };
 
 // Generic mesh used as a base class for indices-based meshes types.
@@ -55,7 +55,7 @@ public:
     void draw(const graphics::shader *shader) const override;
     virtual void setupMesh() override;
     size_t getSizeVBO() const override { return sizeof(vertex); };
-    std::vector<vertex> getVertices() { return vertices; }
+    const std::vector<vertex>& getVertices() const { return vertices; }
 };
 
 } // namespace graphics

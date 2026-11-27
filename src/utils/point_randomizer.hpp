@@ -16,6 +16,6 @@ inline std::vector<graphics::Vec3> generateRandomPoints(int n, glm::vec3 min, gl
             min.z + static_cast<float>(rand())/static_cast<float>(RAND_MAX/(max.z - min.z))
         };
     }
-    return std::move(points);
+    return points;
 }
 }

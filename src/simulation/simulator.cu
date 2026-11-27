@@ -2,6 +2,7 @@
 #include <cuda_runtime_api.h>
 #include <vector>
 #include <algorithm>
+#include <stdexcept>
 #include "../global/constants.hpp"
 #include "../utils/cu_threads_spatial_division.hpp"
 #include "../utils/cuda_handle_error.cuh"
@@ -11,14 +12,14 @@
 namespace simulation {
 namespace {
 
-void __global__ applyGravitation(cudaVec3 velocities) {
+void __global__ applyGravitation(cudaVec3View velocities) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= PARTICLES_COUNT)
         return;
     velocities.y[id] -= GRAVITY*TIME_STEP; 
 }
 
-void __global__ propagateVelocities(cudaVec3 positions, cudaVec3 velocities) {
+void __global__ propagateVelocities(cudaVec3View positions, cudaVec3View velocities) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= PARTICLES_COUNT)
         return;
@@ -66,16 +67,16 @@ __device__ float smoothingKernel(float distance, float radius) {
     if (distance >= radius) {
         return .0f;
     }
-    float volume = PI*pow(radius, 4.0f)/6.0f; 
-    return (radius - distance)*(radius - distance)/volume;
+    float volume = 15.0f/(2*PI*pow(radius, 5.0f));
+    return (radius - distance)*(radius - distance)*volume;
 }
 
 __device__ float smoothingKernelDerivative(float distance, float radius) {
     if (distance >= radius) {
         return .0f;
     }
-    float scalingFactor = 12.0f/(PI*pow(radius, 4.0f));
-    return (distance - radius)*distance*scalingFactor;
+    float scalingFactor = 15.0f/(PI*pow(radius, 5.0f));
+    return (distance - radius)*scalingFactor;
 }
 
 // __device__ float smoothingKernel(float distance, float radius) {
@@ -113,7 +114,7 @@ __device__ float smoothingKernelDerivative(float distance, float radius) {
 //     // Return gradient vector (points away from center)
 //     return (gradient_magnitude / distance);
 // }
-void __global__ calculateDensities(cudaVec3 positions, float* densities) {
+void __global__ calculateDensities(cudaVec3View positions, float* densities) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= PARTICLES_COUNT)
         return;
@@ -134,7 +135,7 @@ void __global__ calculateDensities(cudaVec3 positions, float* densities) {
     densities[id] = density;
 }
 
-void __global__ calculatePressureForces(cudaVec3 positions, cudaVec3 velocities, float* densities) {
+void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View velocities, float* densities) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= PARTICLES_COUNT)
         return;
@@ -155,45 +156,58 @@ void __global__ calculatePressureForces(cudaVec3 positions, cudaVec3 velocities,
             float densityB = densities[i];
             float pressureA = STIFFNESS_PRESSURE*max(.0f, densityA - REST_DENSITY);
             float pressureB = STIFFNESS_PRESSURE*max(.0f, densityB - REST_DENSITY);
-            pressureForce += (-(pressureA + pressureB)*smoothingKernelDerivative(distance, NEIGH_RADIUS)/(2.0f*densityB))*dir;
+
+            // Here with minus sign, particles would be attracting.
+            pressureForce += ((pressureA + pressureB)*smoothingKernelDerivative(distance, NEIGH_RADIUS)/(2.0f*densityB))*dir;
         }
     }
     velocities.add(id, TIME_STEP*pressureForce/densityA);
 }
 }
 Simulator::Simulator(graphics::points_mesh& particleMesh): 
-    interop(particleMesh.getVBO()), particlesPositions(PARTICLES_COUNT), particlesVelocities(PARTICLES_COUNT) 
+    interop(particleMesh.getVBO(), PARTICLES_COUNT), particlesPositions(PARTICLES_COUNT), particlesVelocities(PARTICLES_COUNT) 
 {
     std::vector<float> vx, vy, vz;
     vx.reserve(PARTICLES_COUNT), vy.reserve(PARTICLES_COUNT), vz.reserve(PARTICLES_COUNT);
-    auto vertices = particleMesh.getVertices();
+
+    if (particleMesh.getVertices().size() != PARTICLES_COUNT) {
+        throw std::runtime_error("Simulator: mesh vertex count != PARTICLES_COUNT");
+    }
+
+    const auto& vertices = particleMesh.getVertices();
     std::for_each(vertices.begin(), vertices.end(), [&](const graphics::Vec3& v) {
         vx.push_back(v.x);
         vy.push_back(v.y);
         vz.push_back(v.z);
     });
 
-	HANDLE_ERROR(cudaMemcpy(particlesPositions.x, vx.data(), PARTICLES_COUNT * sizeof(float), cudaMemcpyHostToDevice));
-	HANDLE_ERROR(cudaMemcpy(particlesPositions.y, vy.data(), PARTICLES_COUNT * sizeof(float), cudaMemcpyHostToDevice));
-	HANDLE_ERROR(cudaMemcpy(particlesPositions.z, vz.data(), PARTICLES_COUNT * sizeof(float), cudaMemcpyHostToDevice));
+    particlesVelocities.setZero();
+    particlesPositions.copyFromHost(vx.data(), vy.data(), vz.data());
     HANDLE_ERROR(cudaMalloc((void**)&densities, PARTICLES_COUNT*sizeof(float)));
+}
+
+Simulator::~Simulator() {
+    HANDLE_ERROR(cudaFree(densities));
 }
 
 void Simulator::simulationStep() {
     utils::cuThreads particlesTh(PARTICLES_COUNT);
 
     // assume gravitation
-    applyGravitation<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesVelocities);
+    applyGravitation<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesVelocities.view());
 
     // calculate overall pressures on every particle
-    calculateDensities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions, densities);
-    calculatePressureForces<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions, particlesVelocities, densities);
+    calculateDensities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), densities);
+    calculatePressureForces<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), particlesVelocities.view(), densities);
     
     // propagate computed velocities into positions
     // This kernel also occasionally handle collisions
-    propagateVelocities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions, particlesVelocities);
+    propagateVelocities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), particlesVelocities.view());
+
+    HANDLE_ERROR(cudaGetLastError());
 
     HANDLE_ERROR(cudaDeviceSynchronize());
+
 }
 void Simulator::visualizePositions()
 {

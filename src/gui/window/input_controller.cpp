@@ -160,7 +160,7 @@ namespace window
 
 	void input_controller::mouse_callback(GLFWwindow* window, double xpos, double ypos)
 	{
-		static bool firstMouse = false;
+		static bool firstMouse = true;
 		static float lastX = 0;
 		static float lastY = 0;
 
