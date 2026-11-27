@@ -2,14 +2,27 @@
 #include "../../global/constants.hpp"
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <glm/glm.hpp>
 #include <glm/vec3.hpp>
 
 namespace window
 {
-	void window_size_callback(GLFWwindow* window, int width, int height);
-	
-	graphics::camera window::window_controller::camera = graphics::camera({ 0,3,4 }, { 0,0,1 });
+    void window_controller::onFramebufferResize(GLFWwindow* window, int width, int height) {
+        window_controller::getInstance().applyFramebufferSize(width, height);
+    }
+
+    void window_controller::applyFramebufferSize(int width, int height) {
+        if (width == 0 || height == 0) {  // Handle minimizing
+            return;
+        }
+        framebufferWidth = width;
+        framebufferHeight = height;
+        glViewport(0, 0, width, height);
+        camera.updateViewport(float(width) / float(height));
+    }
+
+	graphics::camera window::window_controller::camera = graphics::camera({ 0,3,4 }, { 0,3,0 });
 
 	void window_controller::handleInput()
 	{
@@ -24,7 +37,10 @@ namespace window
 
 	window_controller::window_controller()
 	{
-		glfwInit();
+		if (!glfwInit())
+		{
+			throw std::runtime_error("Failed to initialize GLFW");
+		}
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
 		glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
@@ -32,11 +48,17 @@ namespace window
 		window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "Fluid Simulator", NULL, NULL);
 		if (window == NULL)
 		{
-			std::cout << "Failed to create GLFW window" << std::endl;
 			glfwTerminate();
-			exit(-1);
+			throw std::runtime_error("Failed to create GLFW window");
 		}
+
 		glfwMakeContextCurrent(window);
+		if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+		{
+			glfwTerminate();
+			throw std::runtime_error("Failed to initialize GLAD");
+		}
+
 		fpsLastTime = glfwGetTime();
 		fpsFrameCount = 0;
 		inputController.setWindow(window);
@@ -45,6 +67,11 @@ namespace window
 		glfwSetKeyCallback(window, inputController.handleUserInput);
 		glfwSetCursorPosCallback(window, input_controller::mouse_callback);
 		glfwSetMouseButtonCallback(window, input_controller::mouse_button_callback);
+		glfwSetFramebufferSizeCallback(window, &window_controller::onFramebufferResize);
+
+		int width = 0, height = 0;
+		glfwGetFramebufferSize(window, &width, &height);
+		applyFramebufferSize(width, height);
 	}
 
 	void window_controller::draw()

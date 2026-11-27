@@ -1,5 +1,4 @@
 #include "mesh_impl.hpp"
-#include "../../global/constants.hpp"
 #include <glad/glad.h>
 #include <vector>
 
@@ -39,14 +38,14 @@ graphics::sphereSpriteMesh::sphereSpriteMesh(std::vector<Vec3> &&vertices):
     points_mesh::setupMesh(); 
 }
 
-void graphics::sphereSpriteMesh::draw(const graphics::sphereSpriteShader& shader, glm::mat4 view, glm::mat4 projection, float radius, glm::vec3 minAABB, glm::vec3 maxAABB) const {
+void graphics::sphereSpriteMesh::draw(const graphics::sphereSpriteShader& shader, glm::mat4 view, glm::mat4 projection, float radius, glm::vec3 minAABB, glm::vec3 maxAABB, float viewportHeight) const {
     shader.use();
     shader.setMatrix("view", view);
     shader.setMatrix("projection", projection);
     shader.setFloat("radius", radius);
     shader.setVector("aabbMin", minAABB);
     shader.setVector("aabbMax", maxAABB);
-    shader.setFloat("viewportHeight", static_cast<float>(SCR_HEIGHT));
+    shader.setFloat("viewportHeight", viewportHeight);
     this->points_mesh::draw(&shader);
     
 }

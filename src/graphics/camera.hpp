@@ -49,19 +49,21 @@ namespace graphics
 
 		glm::mat4 projection;
 		glm::mat4 view;
-		glm::mat4 invPorojection;
+		glm::mat4 invProjection;
 		glm::mat4 invView;
 
 		// constructor with vectors
-		camera(glm::vec3 position = glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3 lookAt = glm::vec3(0, 0, 0), glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f), float yaw = YAW, float pitch = PITCH)
+		camera(glm::vec3 position = glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3 lookAt = glm::vec3(0, 0, 0), glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f))
 			: Front(glm::normalize(lookAt - position)), RotationSensitivity(ROTATION_SENSITIVITY), MovementSpeed(SPEED), MouseSensitivity(SENSITIVITY), Zoom(ZOOM)
 		{
 			Position = position;
 			WorldUp = up;
 			Right = glm::normalize(glm::cross(Front, WorldUp));
 			Up = glm::normalize(glm::cross(Right, Front));
-			Yaw = yaw;
-			Pitch = pitch;
+            glm::vec3 dir = glm::normalize(lookAt - position);
+            Pitch = glm::degrees(std::asin(glm::clamp(dir.y, -1.0f, 1.0f)));
+            Yaw = glm::degrees(std::atan2(dir.z, dir.x));
+            clampPitch();
 
 			updateViewport(static_cast<float>(SCR_WIDTH)/ static_cast<float>(SCR_HEIGHT));
 
@@ -83,7 +85,7 @@ namespace graphics
 
 		glm::mat4 getInverseProjectionMatrix()
 		{
-			return invPorojection;
+			return invProjection;
 		}
 
 		glm::mat4 getInverseViewMatrix()
@@ -94,7 +96,7 @@ namespace graphics
 		void updateViewport(float aspect_ratio)
 		{
 			projection = glm::perspective(glm::radians(getFov()), aspect_ratio, NEAR_CAMERA, FAR_CAMERA);
-			invPorojection = glm::inverse(projection);
+			invProjection = glm::inverse(projection);
 			auto theta = glm::radians(getFov());
 			auto h = tan(theta / CAMERA_VIEWPORT);
 			viewport_height = CAMERA_VIEWPORT * h;
@@ -113,12 +115,7 @@ namespace graphics
 
 			// make sure that when pitch is out of bounds, screen doesn't get flipped
 			if (constrainPitch)
-			{
-				if (Pitch > 89.0f)
-					Pitch = 89.0f;
-				if (Pitch < -89.0f)
-					Pitch = -89.0f;
-			}
+				clampPitch();
 
 			// update Front, Right and Up Vectors using the updated Euler angles
 			updateCameraVectors();
@@ -129,36 +126,42 @@ namespace graphics
 		void moveLeft()
 		{
 			Position -= Right * MovementSpeed;
+			updateView();
 			updateCameraViewport();
 		}
 
 		void moveRight()
 		{
 			Position += Right * MovementSpeed;
+			updateView();
 			updateCameraViewport();
 		}
 
 		void moveForward()
 		{
 			Position += Front * MovementSpeed;
+			updateView();
 			updateCameraViewport();
 		}
 
 		void moveBack()
 		{
 			Position -= Front * MovementSpeed;
+			updateView();
 			updateCameraViewport();
 		}
 
 		void ascend()
 		{
 			Position += Up * MovementSpeed;
+			updateView();
 			updateCameraViewport();
 		}
 
 		void descend()
 		{
 			Position -= Up * MovementSpeed;
+			updateView();
 			updateCameraViewport();
 		}
 
@@ -179,6 +182,7 @@ namespace graphics
 		void rotateUp()
 		{
 			Pitch += RotationSensitivity;
+			clampPitch();
 			updateCameraVectors();
 			updateCameraViewport(false);
 		}
@@ -186,11 +190,18 @@ namespace graphics
 		void rotateDown()
 		{
 			Pitch -= RotationSensitivity;
+			clampPitch();
 			updateCameraVectors();
 			updateCameraViewport(false);
 		}
 
 	private:
+		// Keeps Pitch inside (-90, 90)
+		void clampPitch()
+		{
+			Pitch = glm::clamp(Pitch, -89.0f, 89.0f);
+		}
+
 		// calculates the front vector from the Camera's (updated) Euler Angles
 		void updateCameraVectors(bool triggerState = true)
 		{
@@ -218,6 +229,7 @@ namespace graphics
 		void updateView()
 		{
 			view = glm::lookAt(Position, Position + Front, Up);
+			invView = glm::inverse(view);
 			// glm::vec3 const f(normalize(Front));
 			// glm::vec3 const s(normalize(cross(f, Up)));
 			// glm::vec3 const u(cross(s, f));

@@ -10,6 +10,7 @@ uniform vec3 aabbMax;     // Maximum corner of AABB
 uniform float viewportHeight;
 
 out vec3 worldCenter;
+out vec3 viewCenter;
 out vec3 vColor;
 
 vec3 scalingFactor = vec3(1.0);
@@ -24,4 +25,5 @@ void main() {
     vec3 normalized = (aCenter - aabbMin) / (aabbMax - aabbMin);
 
     vColor = normalized * scalingFactor; 
+    viewCenter = (view * vec4(aCenter, 1.0)).xyz;
 }

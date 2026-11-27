@@ -144,6 +144,8 @@ void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View vel
     float3 myPos = positions.get(id);
     float3 pressureForce = make_float3(.0f, .0f, .0f);
     float densityA = densities[id];
+    float pressureA = STIFFNESS_PRESSURE*max(.0f, densityA - REST_DENSITY);
+
     for(int i = 0; i < PARTICLES_COUNT; ++i) {
         if (i == id) {
             continue;
@@ -154,7 +156,6 @@ void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View vel
             float distance = sqrtf(distanceSq);
             float3 dir = r/distance;
             float densityB = densities[i];
-            float pressureA = STIFFNESS_PRESSURE*max(.0f, densityA - REST_DENSITY);
             float pressureB = STIFFNESS_PRESSURE*max(.0f, densityB - REST_DENSITY);
 
             // Here with minus sign, particles would be attracting.

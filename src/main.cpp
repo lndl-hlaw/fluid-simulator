@@ -12,12 +12,11 @@
 int main()
 {
     try {
-        glfwInit();
         srand(static_cast <unsigned> (time(0)));
+
         window::window_controller &windowController =
           window::window_controller::getInstance();
         
-        gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
 	    glEnable(GL_BLEND);
         glEnable(GL_DEPTH_TEST);
         glEnable(GL_PROGRAM_POINT_SIZE);
@@ -50,7 +49,8 @@ int main()
 	    	glm::mat4 projection = camera.getProjectionMatrix();
 
             xyPlane.draw(xyShader, view, projection);
-            sprites.draw(spriteShader, view, projection, PARTICLE_RADIUS_VIS, aabbMin, aabbMax);
+            sprites.draw(spriteShader, view, projection, PARTICLE_RADIUS_VIS, aabbMin, aabbMax,
+                         static_cast<float>(windowController.getFramebufferHeight()));
 
             windowController.swapBuffers();
         }
