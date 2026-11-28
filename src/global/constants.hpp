@@ -28,9 +28,9 @@ inline constexpr float PARTICLE_RADIUS_VIS = 0.015f;
 
 // Simulation constants
 inline constexpr unsigned int PARTICLES_COUNT = 10000;
-inline static constexpr float TIME_STEP = .005f;   
-inline static constexpr float GRAVITY = 9.81f;//981f;
-inline static constexpr float VELOCITY_COLLISION_DAMPING = .95f;
+inline static constexpr float TIME_STEP = .0025f;   
+inline static constexpr float GRAVITY = 9.81f;
+inline static constexpr float VELOCITY_COLLISION_DAMPING = .25f;
 inline static constexpr float NEIGH_RADIUS = 0.3f; //1.1f;
 inline static constexpr float NEIGH_RADIUS_SQUARED = NEIGH_RADIUS*NEIGH_RADIUS;
 inline static constexpr float NEIGH_RADIUS_BIQ = NEIGH_RADIUS_SQUARED*NEIGH_RADIUS_SQUARED;
@@ -44,7 +44,7 @@ inline static constexpr float REST_DENSITY = 1.5f; // placeholder, overwritten b
 // of the box volume, where n = N/V. With h = 0.3 and N = 10k: 1.0 fills the whole box,
 // 1.5 fills ~60% of it and 1.8 fills ~50%.
 inline static constexpr float REST_DENSITY_FACTOR = 1.5f;
-inline static constexpr float STIFFNESS_PRESSURE = 10;
+inline static constexpr float STIFFNESS_PRESSURE = 100;
 inline static constexpr float MASS = 1.0f;
 inline static constexpr float VISCOSITY = 2.0f;
 
