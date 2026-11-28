@@ -37,6 +37,7 @@ inline static constexpr float NEIGH_RADIUS_BIQ = NEIGH_RADIUS_SQUARED*NEIGH_RADI
 
 inline static constexpr float SMOOTHING_KERNEL_COEFF = 15.0f / (2*PI*NEIGH_RADIUS_BIQ*NEIGH_RADIUS);
 inline static constexpr float SMOOTHING_KERNEL_DERIV_COEFF = -15.0f / (PI*NEIGH_RADIUS_BIQ*NEIGH_RADIUS);
+inline static constexpr float VISC_LAPLACIAN_COEFF = 45.0f / (PI*NEIGH_RADIUS_BIQ*NEIGH_RADIUS_SQUARED);
 
 inline static constexpr float REST_DENSITY = 1.5f; // placeholder, overwritten by Simulator::calibrateRestDensity()
 // Rest density = mean initial interior density * this factor. Particles start spread over the

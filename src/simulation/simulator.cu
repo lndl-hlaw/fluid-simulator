@@ -12,19 +12,13 @@
 namespace simulation {
 namespace {
 
-void __global__ applyGravitation(cudaVec3View velocities, simParams params) {
-    int id = blockIdx.x * blockDim.x + threadIdx.x;
-    if (id >= PARTICLES_COUNT)
-        return;
-    velocities.y[id] -= params.gravity*TIME_STEP;
-}
-
-void __global__ propagateVelocities(cudaVec3View positions, cudaVec3View velocities) {
+void __global__ propagateVelocities(cudaVec3View positions, cudaVec3View velocities, cudaVec3View accelerations) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= PARTICLES_COUNT)
         return;
     float3 prevPosition = positions.get(id);
-    float3 velocity = velocities.get(id);
+    float3 acceleration = accelerations.get(id);
+    float3 velocity = velocities.get(id) + TIME_STEP*acceleration;
     float3 dP = TIME_STEP*velocity;
     float3 newPosition = prevPosition + dP;
 
@@ -78,6 +72,10 @@ __device__ float smoothingKernelDerivative(float distance) {
     }
     float radiusDist = (NEIGH_RADIUS - distance);
     return radiusDist * SMOOTHING_KERNEL_DERIV_COEFF;
+}
+
+__device__ float viscosityLaplacian(float r) {
+    return r < NEIGH_RADIUS ? VISC_LAPLACIAN_COEFF*(NEIGH_RADIUS - r) : .0f;
 }
 
 // __device__ float smoothingKernel(float distance, float NEIGH_RADIUS) {
@@ -136,7 +134,7 @@ void __global__ calculateDensities(cudaVec3View positions, float* densities) {
     densities[id] = density;
 }
 
-void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View velocities, float* densities, simParams params) {
+void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View velocities, cudaVec3View accelerations, float* densities, simParams params) {
     int id = blockIdx.x * blockDim.x + threadIdx.x;
     if (id >= PARTICLES_COUNT)
         return;
@@ -147,6 +145,8 @@ void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View vel
     float densityA = densities[id];
     float pressureA = params.stiffness*max(.0f, densityA - params.restDensity);
 
+    float3 myVel = velocities.get(id);
+    float3 viscSum = make_float3(0.f, 0.f, 0.f);
     for(int i = 0; i < PARTICLES_COUNT; ++i) {
         if (i == id) {
             continue;
@@ -161,15 +161,20 @@ void __global__ calculatePressureForces(cudaVec3View positions, cudaVec3View vel
 
             // Here with minus sign, particles would be attracting.
             pressureForce += ((pressureA + pressureB)*smoothingKernelDerivative(distance)/(2.0f*densityB))*dir;
+            viscSum += (viscosityLaplacian(distance)/densityB) * (velocities.get(i) - myVel);
         }
     }
-    velocities.add(id, TIME_STEP*pressureForce/densityA);
+    // velocities.add(id, TIME_STEP*pressureForce/densityA);
+    float3 a = pressureForce/densityA + params.viscosity*viscSum;
+    a.y -= params.gravity;
+    accelerations.set(id, a);
 }
 }
 Simulator::Simulator(graphics::points_mesh& particleMesh, simParams& params): 
     interop(particleMesh.getVBO(), PARTICLES_COUNT), 
     particlesPositions(PARTICLES_COUNT), 
     particlesVelocities(PARTICLES_COUNT),
+    particlesAccelerations(PARTICLES_COUNT),
     simulationParams(params)
 {
     std::vector<float> vx, vy, vz;
@@ -187,6 +192,7 @@ Simulator::Simulator(graphics::points_mesh& particleMesh, simParams& params):
     });
 
     particlesVelocities.setZero();
+    particlesAccelerations.setZero();
     particlesPositions.copyFromHost(vx.data(), vy.data(), vz.data());
     HANDLE_ERROR(cudaMalloc((void**)&densities, PARTICLES_COUNT*sizeof(float)));
 
@@ -200,16 +206,14 @@ Simulator::~Simulator() {
 void Simulator::simulationStep() {
     utils::cuThreads particlesTh(PARTICLES_COUNT);
 
-    // assume gravitation
-    applyGravitation<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesVelocities.view(), simulationParams);
 
     // calculate overall pressures on every particle
     calculateDensities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), densities);
-    calculatePressureForces<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), particlesVelocities.view(), densities, simulationParams);
+    calculatePressureForces<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), particlesVelocities.view(), particlesAccelerations.view(), densities, simulationParams);
     
     // propagate computed velocities into positions
     // This kernel also occasionally handle collisions
-    propagateVelocities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), particlesVelocities.view());
+    propagateVelocities<<<particlesTh.blocks, particlesTh.threadsPerBlock>>>(particlesPositions.view(), particlesVelocities.view(), particlesAccelerations.view());
 
     HANDLE_ERROR(cudaGetLastError());
 
